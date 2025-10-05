@@ -1,78 +1,91 @@
-# Home Credit Default Risk
+# Home Credit Default Risk — ML Pipeline (Finance-Focused)
 
-This repository contains my **personal project** exploring financial and credit risk modeling.  
-It is based on the [Kaggle Home Credit Default Risk Competition](https://www.kaggle.com/c/home-credit-default-risk).  
-The objective is to predict the probability that a client will default on a loan, using data from loan applications, previous credits, bureau records, and installment histories.  
+## Overview
+This project is a complete end-to-end machine learning pipeline built for the **Kaggle Home Credit Default Risk** dataset.  
+It focuses on **practical ML feature engineering, efficient aggregation, and hyperparameter tuning** — all structured in modular Python files.
 
----
-
-## 📌 Project Motivation
-This is a personal learning project where I aim to:
-- Get acquainted with **financial risk modeling** and **credit scoring techniques**.
-- Practice **data cleaning, feature engineering, and imputation strategies**.
-- Experiment with **machine learning models** such as LightGBM and Logistic Regression.
-- Gain hands-on experience with **large, real-world datasets**.
+The project is designed as a learning exercise to explore **machine learning applications in finance**.
 
 ---
 
-## 📂 Dataset
-The dataset is provided by Home Credit through Kaggle and includes:
-- `application_{train|test}.csv`: Main loan application records.
-- `bureau.csv` and `bureau_balance.csv`: Credit bureau history of clients.
-- `previous_application.csv`: Previous loan applications.
-- `POS_CASH_balance.csv`, `installments_payments.csv`, `credit_card_balance.csv`: Repayment and credit card history.
-- `sample_submission.csv`: Template for Kaggle submissions.
-
-*(Data is not included in this repository; it can be downloaded directly from Kaggle.)*
+## Project Structure
+aggregate.py      → Aggregation logic for all raw datasets
+features.py       → Feature engineering & ratio creation
+preprocess.py     → Cleaning, merging, and preprocessing functions
+models.py         → Model training and Optuna hyperparameter tuning
+pipeline.py       → Main pipeline orchestrating all steps
+utils.py          → Utility and helper functions
 
 ---
 
-## 🔧 Preprocessing
-Key steps in data preparation:
-- Handling missing values with domain-driven imputation rules.
-- Adding **missing-value indicator flags** where relevant.
-- Aggregating auxiliary datasets (`bureau`, `previous_application`, etc.) at the client level.
-- Feature engineering ratios and statistical aggregations.
-- Ensuring consistent merging across all datasets using `SK_ID_CURR`.
+## Pipeline Steps
+
+1. **Load and Merge Datasets**
+    - Read all 7 CSVs (application, bureau, credit card, previous, etc.)
+    - Aggregate each dataset by `SK_ID_CURR` (and `SK_ID_BUREAU` and `SK_ID_PREV`) using custom aggregation functions.
+    - save aggeraged dataset as a csv file so later if it exists and USE_CACHED flag is on, aggeragtion won't take place each time running the code.
+
+2. **Feature Engineering**
+    - Create domain-based ratios (e.g. credit/income, annuity/income).
+    - Add flags for missing employment or anomalies.
+    - Generate **KNN neighbor-based features** on `EXT_SOURCE_*` and `app_credit_to_annuity`. (not applied yet)
+
+3. **Preprocessing**
+   - Convert categorical variables to `category` dtype (necessary for LightGBM).
+   - Handle missing values and drop uninformative columns.
+
+4. **Model Training**
+    - Train **LightGBM** model with early stopping and regularization.
+    - **Optuna optimization** for:
+        - `learning_rate`, `num_leaves`, `max_depth`, `lambda_l1`, `lambda_l2`, etc.
+    - Best parameters saved to JSON and reloaded automatically in next runs.
+
+5. **Evaluation**
+    - AUC metric on validation.
+    - SHAP importance plots to interpret features.
 
 ---
 
-## 🤖 Models
-The following models are implemented:
-- **LightGBM Classifier** (primary model with early stopping and AUC evaluation).
-- **Logistic Regression** (baseline comparison).
-- (Planned) Additional models for benchmarking.
+## 🧠 Key Techniques
+
+- **Feature Aggregation** (by ID hierarchy)
+- **Ratio & Interaction Features**
+- **KNN Target Encoding** (`neighbors_target_mean_k`)
+- **Regularization-Aware Optuna Tuning**
+- **Automated Feature Importance (SHAP)**
+- **Reproducible random state for stable AUC**
 
 ---
 
-## 📊 Results
-- Baseline Logistic Regression provides a quick benchmark.
-- LightGBM yields strong performance on AUC (results may vary depending on preprocessing choices).  
-*(Exact results and leaderboard submissions are work-in-progress.)*
+## ⚙️ How to Run
 
----
+```bash
+python pipeline.py
 
-## 🚀 How to Run
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/your-username/Home-Credit-Default-Risk.git
-   cd Home-Credit-Default-Risk
+Flags in pipeline.py:
+LOAD_AGG = False  # If True, skips aggregation and loads saved CSV
+RUN_OPTUNA = False  # If True, runs Optuna search; else uses saved params
 
-2.	Install dependencies:
-    pip install -r requirements.txt
+Output:
+    • aggregated.csv — merged dataset after aggregation
+    • best_params.json — Optuna-selected parameters
 
-3.	Place Kaggle dataset CSV files in the csv/ folder.
+🏆 Results Summary
+Version                     AUC         Notes
+Baseline                    ~ 0.64      Original dataset only
+Simple LGBM                 ~ 0.76
+After aggregation & FE        0.787     Ratios added
+After Optuna tuning           0.790+    Tuned LightGBM
+With KNN features           not yet     High SHAP, mixed AUC impact
 
-4.	Open and run the Jupyter notebook:
-    jupyter notebook home_credit_default_risk.ipynb
 
+💡 Next Steps
+    • Add stacking with CatBoost / XGBoost.
+	• Implement time-aware cross-validation.
+	• Extend KNN neighbor features to portfolio-level predictions.
 
-📖 Acknowledgments
-	• Kaggle Home Credit Default Risk Competition
-	• Home Credit for providing a rich dataset to explore real-world credit risk.
+🧑‍💻 Author
+Saeid — Finance & Machine Learning Researcher
 
-⸻
-
-⚠️ Disclaimer
-
-This project is for personal learning purposes only and should not be used for production or financial decision-making.
+Dataset source:
+https://www.kaggle.com/competitions/home-credit-default-risk/overview
